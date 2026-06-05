@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图片转拼豆图纸设计与生成 — MARD</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;background:#F5F0E8;color:#3D3226;min-height:100vh;display:flex;flex-direction:column}
+.header{background:#fff;border-bottom:1px solid #E0D8CC;padding:8px 16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 1px 6px rgba(0,0,0,.04);z-index:10}
+.header h1{font-size:1rem;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.badge{font-size:.65rem;background:#E8734A;color:#fff;padding:2px 8px;border-radius:99px}
+.sep{width:1px;height:18px;background:#E0D8CC;margin:0 2px}
+.tb{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto}
+.tb label{font-size:.7rem;color:#8C7B6D}
+.tb select,.tb button{font-size:.7rem;padding:5px 10px;border-radius:5px;border:1px solid #E0D8CC;background:#fff;cursor:pointer;white-space:nowrap}
+.tb button:hover{background:#faf7f2}
+.tb button.on{background:#FCE4D8;border-color:#E8734A;color:#E8734A}
+.tb button.pri{background:#E8734A;color:#fff;border-color:#E8734A;font-weight:600}
+.tb button.pri:hover{background:#D15F35}
+.tb input[type=range]{width:60px;accent-color:#E8734A}
+.main{display:flex;gap:8px;padding:8px 12px;flex:1;overflow:hidden}
+.palette{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.04);padding:6px;width:195px;flex-shrink:0;overflow-y:auto;max-height:calc(100vh - 100px)}
+.palette h3{font-size:.73rem;color:#8C7B6D;margin-bottom:4px}
+.palette input[type=text]{width:100%;padding:4px 6px;border:1px solid #E0D8CC;border-radius:4px;font-size:.65rem;margin-bottom:4px}
+.sg{margin-bottom:3px}.sg .sl{font-size:.63rem;font-weight:700;color:#8C7B6D;cursor:pointer}.cr{display:flex;flex-wrap:wrap;gap:1px}
+.cs{width:20px;height:20px;border-radius:3px;cursor:pointer;border:2px solid transparent;transition:transform .1s;position:relative}
+.cs:hover{transform:scale(1.2);z-index:3;border-color:#999}
+.cs.sel{border-color:#E8734A!important;box-shadow:0 0 0 2px rgba(232,115,74,.35);transform:scale(1.1)}
+.cs .cd{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:5px;font-weight:700;color:#fff;text-shadow:0 0 2px #000;line-height:1}
+.cur{display:flex;align-items:center;gap:4px;margin-bottom:4px;font-size:.63rem;color:#8C7B6D}.cur span{display:inline-block;width:13px;height:13px;border-radius:2px}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.cbox{overflow:auto;max-width:100%;max-height:calc(100vh - 155px);border:2px solid #E0D8CC;border-radius:6px;background:#F5F0E8}
+canvas{display:block}
+.info{font-size:.68rem;color:#8C7B6D;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.info b{color:#E8734A}
+.summary{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.04);padding:6px;width:165px;flex-shrink:0;overflow-y:auto;max-height:calc(100vh - 100px);font-size:.63rem}
+.summary h3{font-size:.7rem;color:#8C7B6D;margin-bottom:3px}
+.si{display:flex;align-items:center;gap:3px;padding:1px 0}.si .dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}.si .ct{margin-left:auto;font-weight:600}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 20px;border-radius:99px;font-size:.8rem;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none}.toast.on{opacity:1}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;align-items:center;justify-content:center}.modal.on{display:flex}
+.modal .bx{background:#fff;border-radius:12px;padding:20px;max-width:540px;width:95%;text-align:center;box-shadow:0 4px 24px rgba(0,0,0,.12);max-height:90vh;overflow-y:auto}
+.modal h3{font-size:.95rem;margin-bottom:6px}.modal p{font-size:.75rem;color:#8C7B6D;margin-bottom:6px}
+.modal canvas{border:1px solid #E0D8CC;border-radius:4px;image-rendering:pixelated;margin:8px auto;display:block}
+.modal .btns{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.modal button{padding:6px 16px;border-radius:6px;font-size:.75rem;cursor:pointer;border:1px solid #E0D8CC;background:#fff}
+.modal button.pri{background:#E8734A;color:#fff;border-color:#E8734A}
+.modal button.pri:disabled{opacity:.5}
+.modal button.grn{background:#2E7D32;color:#fff;border-color:#2E7D32}
+.tip{background:#E8F5E9;border:1px solid #A5D6A7;padding:7px 10px;border-radius:6px;font-size:.7rem;color:#2E7D32;margin:6px 0;text-align:left}
+.progress{width:100%;height:6px;background:#E0D8CC;border-radius:99px;margin:8px 0;overflow:hidden;display:none}
+.progress .bar{height:100%;background:#E8734A;border-radius:99px;transition:width .3s;width:0}
+@media(max-width:768px){.main{flex-direction:column}.palette{width:100%;max-height:140px}.summary{width:100%;max-height:none}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🧩 图片转拼豆图纸设计与生成 <span class="badge">MARD 221色</span></h1>
+  <span class="sep"></span>
+  <span style="font-size:.68rem;color:#8C7B6D">抠图 · 智能描边 · 物料清单</span>
+  <div class="tb">
+    <label>板型:</label><select id="board"><option value="52">52×52</option><option value="78" selected>78×78</option><option value="104">104×104</option></select>
+    <label>缩放:</label><input type="range" id="zoomS" min="0" max="32" value="0"><span id="zoomL" style="font-size:.65rem;min-width:28px">自动</span>
+    <input type="checkbox" id="gridCk" checked><label>网格</label>
+    <input type="checkbox" id="codeCk"><label>色号</label>
+    <span class="sep"></span>
+    <button id="eraBtn">🧹橡皮</button><button id="undoBtn">↩撤销</button><button id="clearBtn">🗑清空</button><button id="edgeBtn" title="轮廓统一为当前色">✏️描边</button>
+    <span class="sep"></span>
+    <button id="upBtn">📷上传图片</button><button id="expBtn" class="pri">📥导出图纸</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="palette" id="pal"></div>
+  <div class="mid">
+    <div class="cbox"><canvas id="cvs"></canvas></div>
+    <div class="info"><span>🖱左键画·右键擦</span><span>坐标:<b id="coord">—</b></span><span>色号:<b id="ccode">—</b></span><span>已放:<b id="total">0</b>颗</span></div>
+  </div>
+  <div class="summary" id="smy"><h3>📋 物料清单</h3><span style="color:#8C7B6D">上传图片自动生成</span></div>
+</div>
+
+<div class="modal" id="upModal"><div class="bx">
+  <h3 id="modTit">📷 上传图片</h3>
+  <div id="s1"><p>选择图片 → 自动抠图 → 匹配 MARD 221色</p><input type="file" id="imgFile" accept="image/*"><br><canvas id="preCvs" style="display:none"></canvas></div>
+  <div id="s2" style="display:none">
+    <div class="tip">✅ 绿色=保留(放珠子) 白色=去除(留空)。点击画布手工调整。Shift+点击=单点切换</div>
+    <div style="display:flex;gap:6px;justify-content:center;align-items:center;margin:6px 0;flex-wrap:wrap">
+      <button id="keepBtn" class="pri">保留区域</button><button id="removeBtn">去除背景</button>
+      <input type="range" id="tolerance" min="5" max="100" value="30" style="width:50px">
+      <button id="reAutoBtn" class="grn">重新识别</button><button id="resetMaskBtn">全保留</button>
+    </div>
+    <div class="progress" id="prog"><div class="bar" id="progBar"></div></div>
+    <canvas id="maskCvs" style="border:2px solid #E8734A;max-width:320px;max-height:320px;cursor:crosshair;margin:0 auto;display:block"></canvas>
+    <p style="font-size:.65rem;color:#8C7B6D;margin-top:3px">容差越小越精确 | 滚轮/手势不会缩放画布</p>
+  </div>
+  <div class="btns">
+    <button onclick="closeModal()">取消</button>
+    <button id="nextBtn" class="pri" disabled>下一步 →</button>
+    <button id="confirmBtn" class="pri" style="display:none">确认转换</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============ MARD 221色 官方数据 ============
+const MARD=[["A1","#FAF4C8"],["A2","#FFFFD5"],["A3","#FEFF8B"],["A4","#FBED56"],["A5","#F4D738"],["A6","#FEAC4C"],["A7","#FE8B4C"],["A8","#FFDA45"],["A9","#FF995B"],["A10","#F77C31"],["A11","#FFDD99"],["A12","#FE9F72"],["A13","#FFC365"],["A14","#FD543D"],["A15","#FFF365"],["A16","#FFFF9F"],["A17","#FFE36E"],["A18","#FEBE7D"],["A19","#FD7C72"],["A20","#FFD568"],["A21","#FFE395"],["A22","#F4F57D"],["A23","#E6C9B7"],["A24","#F7F8A2"],["A25","#FFD67D"],["A26","#FFC830"],["B1","#E6EE31"],["B2","#63F347"],["B3","#9EF780"],["B4","#5DE035"],["B5","#35E352"],["B6","#65E2A6"],["B7","#3DAF80"],["B8","#1C9C4F"],["B9","#27523A"],["B10","#95D3C2"],["B11","#5D722A"],["B12","#166F41"],["B13","#CAEB7B"],["B14","#ADE946"],["B15","#2E5132"],["B16","#C5ED9C"],["B17","#9BB13A"],["B18","#E6EE49"],["B19","#24B88C"],["B20","#C2F0CC"],["B21","#156A6B"],["B22","#0B3C43"],["B23","#303A21"],["B24","#EEFCA5"],["B25","#4E846D"],["B26","#8D7A35"],["B27","#CCE1AF"],["B28","#9EE5B9"],["B29","#C5E254"],["B30","#E2FCB1"],["B31","#B0E792"],["B32","#9CAB5A"],["C1","#E8FFE7"],["C2","#A9F9FC"],["C3","#A0E2FB"],["C4","#41CCFF"],["C5","#01ACEB"],["C6","#50AAF0"],["C7","#3677D2"],["C8","#0F54C0"],["C9","#324BCA"],["C10","#3EBCE2"],["C11","#28DDDE"],["C12","#1C334D"],["C13","#CDE8FF"],["C14","#D5FDFF"],["C15","#22C4C6"],["C16","#1557A8"],["C17","#04D1F6"],["C18","#1D3344"],["C19","#1887A2"],["C20","#176DAF"],["C21","#BEDDFF"],["C22","#67B4BE"],["C23","#C8E2FF"],["C24","#7CC4FF"],["C25","#A9E5E5"],["C26","#3CAED8"],["C27","#D3DFFA"],["C28","#BBCFED"],["C29","#34488E"],["D1","#AEB4F2"],["D2","#858EDD"],["D3","#2F54AF"],["D4","#182A84"],["D5","#B843C5"],["D6","#AC7BDE"],["D7","#8854B3"],["D8","#E2D3FF"],["D9","#D5B9F8"],["D10","#361851"],["D11","#B9BAE1"],["D12","#DE9AD4"],["D13","#B90095"],["D14","#8B279B"],["D15","#2F1F90"],["D16","#E3E1EE"],["D17","#C4D4F6"],["D18","#A45EC7"],["D19","#D8C3D7"],["D20","#9C32B2"],["D21","#9A009B"],["D22","#333A95"],["D23","#EBDAFC"],["D24","#7786E5"],["D25","#494FC7"],["D26","#DFC2F8"],["E1","#FDD3CC"],["E2","#FEC0DF"],["E3","#FFB7E7"],["E4","#E8649E"],["E5","#F551A2"],["E6","#F13D74"],["E7","#C63478"],["E8","#FFDBE9"],["E9","#E970CC"],["E10","#D33793"],["E11","#FCDDD2"],["E12","#F78FC3"],["E13","#B5006D"],["E14","#FFD1BA"],["E15","#F8C7C9"],["E16","#FFF3EB"],["E17","#FFE2EA"],["E18","#FFC7DB"],["E19","#FEBAD5"],["E20","#D8C7D1"],["E21","#BD9DA1"],["E22","#B785A1"],["E23","#937A8D"],["E24","#E1BCE8"],["F1","#FD957B"],["F2","#FC3D46"],["F3","#F74941"],["F4","#FC283C"],["F5","#E7002F"],["F6","#943630"],["F7","#971937"],["F8","#BC0028"],["F9","#E2677A"],["F10","#8A4526"],["F11","#5A2121"],["F12","#FD4E6A"],["F13","#F35744"],["F14","#FFA9AD"],["F15","#D30022"],["F16","#FEC2A6"],["F17","#E69C79"],["F18","#D37C46"],["F19","#C1444A"],["F20","#CD9391"],["F21","#F7B4C6"],["F22","#FDC0D0"],["F23","#F67E66"],["F24","#E698AA"],["F25","#E54B4F"],["G1","#FFE2CE"],["G2","#FFC4AA"],["G3","#F4C3A5"],["G4","#E1B383"],["G5","#EDB045"],["G6","#E99C17"],["G7","#9D5B3E"],["G8","#753832"],["G9","#E6B483"],["G10","#D98C39"],["G11","#E0C593"],["G12","#FFC890"],["G13","#B7714A"],["G14","#8D614C"],["G15","#FCF9E0"],["G16","#F2D9BA"],["G17","#78524B"],["G18","#FFE4CC"],["G19","#E07935"],["G20","#A94023"],["G21","#B88558"],["H1","#FDFBFF"],["H2","#FEFFFF"],["H3","#B6B1BA"],["H4","#89858C"],["H5","#48464E"],["H6","#2F2B2F"],["H7","#000000"],["H8","#E7D6DB"],["H9","#EDEDED"],["H10","#EEE9EA"],["H11","#CECDD5"],["H12","#FFF5ED"],["H13","#F5ECD2"],["H14","#CFD7D3"],["H15","#98A6A8"],["H16","#1D1414"],["H17","#F1EDED"],["H18","#FFFDF0"],["H19","#F6EFE2"],["H20","#949FA3"],["H21","#FFFBE1"],["H22","#CACAD4"],["H23","#9A9D94"],["M1","#BCC6B8"],["M2","#8AA386"],["M3","#697D80"],["M4","#E3D2BC"],["M5","#D0CCAA"],["M6","#B0A782"],["M7","#B4A497"],["M8","#B38281"],["M9","#A58767"],["M10","#C5B2BC"],["M11","#9F7594"],["M12","#644749"],["M13","#D19066"],["M14","#C77362"],["M15","#757D78"]];
+const cmap=new Map(MARD),smap={};MARD.forEach(([c])=>{const s=c[0];if(!smap[s])smap[s]=[];smap[s].push(c)});
+
+// ============ 状态 ============
+let gs=78,cs,grid=[],sel="H7",undo=[],era=false,sg=true,sc=false,zoom=0,draw=false,ers=false,lc=null;
+let savedImg=null,savedMask=null;
+const cvs=document.getElementById("cvs"),ctx=cvs.getContext("2d");
+function cl(n){let s="";while(n>=0){s=String.fromCharCode((n%26)+65)+s;n=Math.floor(n/26)-1}return s}
+function ct(h){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return(r*299+g*587+b*114)/1e3>=140?"#1A1A1A":"#FFF"}
+function calcCs(){if(zoom>0)return zoom;return Math.max(4,Math.floor(Math.min(window.innerWidth-430,620)/gs))}
+function initGrid(sz){
+  if(sz)gs=sz;cs=calcCs();cvs.width=cvs.height=cs*gs;
+  if(savedImg&&savedMask){reprocessImg()}else{grid=Array.from({length:gs},()=>Array(gs).fill(null));undo=[]}
+  rnd();updSmy();
+}
+function resizeCanvas(){cs=calcCs();cvs.width=cvs.height=cs*gs;rnd()}
+function reprocessImg(){
+  grid=Array.from({length:gs},()=>Array(gs).fill(null));
+  const oldGs=Math.round(Math.sqrt(savedMask.length));
+  const smask=new Uint8Array(gs*gs),d=savedImg.data;
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){const or=Math.floor(r*oldGs/gs),oc=Math.floor(c*oldGs/gs);smask[r*gs+c]=savedMask[or*oldGs+oc]}
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){
+    if(!smask[r*gs+c])continue;
+    const or=Math.floor(r*oldGs/gs),oc=Math.floor(c*oldGs/gs),i=(or*oldGs+oc)*4;
+    if(d[i+3]>=64)setCel(r,c,findN(d[i],d[i+1],d[i+2]));
+  }
+  const ec=findEdgeColor();const pv=sel;sel=ec;unifyEdge();sel=pv;undo=[];
+}
+function rnd(){
+  cs=calcCs();const w=cs*gs,h=cs*gs;cvs.width=w;cvs.height=h;ctx.fillStyle="#F5F0E8";ctx.fillRect(0,0,w,h);
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){const cd=grid[r][c];if(!cd)continue;const hx=cmap.get(cd)||"#CCC";ctx.fillStyle=hx;ctx.fillRect(c*cs+.5,r*cs+.5,cs-.5,cs-.5);if(sc&&cs>=10){ctx.fillStyle=ct(hx);const fs=Math.max(4,Math.min(cs*.5,10));ctx.font=`bold ${fs}px -apple-system,sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(cd,c*cs+cs/2,r*cs+cs/2)}}
+  if(!sg)return;
+  ctx.strokeStyle="rgba(180,175,165,.45)";ctx.lineWidth=.5;ctx.beginPath();for(let i=0;i<=gs;i++){const p=i*cs;ctx.moveTo(p+.5,0);ctx.lineTo(p+.5,h);ctx.moveTo(0,p+.5);ctx.lineTo(w,p+.5)}ctx.stroke();
+  if(cs*5>=8){ctx.strokeStyle="rgba(140,130,120,.65)";ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<=gs;i+=5){const p=i*cs;ctx.moveTo(p,0);ctx.lineTo(p,h);ctx.moveTo(0,p);ctx.lineTo(w,p)}ctx.stroke()}
+  if(cs*10>=12){ctx.strokeStyle="rgba(100,90,80,.75)";ctx.lineWidth=1.5;ctx.beginPath();for(let i=0;i<=gs;i+=10){const p=i*cs;ctx.moveTo(p,0);ctx.lineTo(p,h);ctx.moveTo(0,p);ctx.lineTo(w,p)}ctx.stroke()}
+  if(cs>=14){ctx.fillStyle="#6B5D50";const fs=Math.max(5,Math.min(cs*.4,9));ctx.font=`bold ${fs}px -apple-system,sans-serif`;ctx.textAlign="center";ctx.textBaseline="bottom";for(let c=0;c<gs;c+=5)ctx.fillText(cl(c),c*cs+cs/2,-cs*.1);ctx.textAlign="right";ctx.textBaseline="middle";for(let r=0;r<gs;r+=5)ctx.fillText(String(r+1),-cs*.25,r*cs+cs/2)}
+}
+function updSmy(){const cnt=new Map();grid.forEach(r=>r.forEach(c=>{if(c)cnt.set(c,(cnt.get(c)||0)+1)}));const sd=[...cnt].sort((a,b)=>b[1]-a[1]),tot=sd.reduce((s,[,n])=>s+n,0);document.getElementById("total").textContent=tot;if(!sd.length){document.getElementById("smy").innerHTML="<h3>📋 物料清单</h3><span style='color:#8C7B6D'>上传图片自动生成</span>";return}document.getElementById("smy").innerHTML="<h3>📋 物料清单</h3><div style='font-size:.6rem;color:#8C7B6D;margin-bottom:3px'>"+cnt.size+"色 · "+tot+"颗</div>"+sd.map(([c,n])=>"<div class='si'><span class='dot' style='background:"+cmap.get(c)+"'></span>"+c+" <span class='ct'>x"+n+"</span></div>").join("")}
+
+// 绘图
+function getCel(e){const rc=cvs.getBoundingClientRect(),sx=(cs*gs)/rc.width,sy=(cs*gs)/rc.height,mx=(e.clientX-rc.left)*sx,my=(e.clientY-rc.top)*sy,c=Math.floor(mx/cs),r=Math.floor(my/cs);return c>=0&&c<gs&&r>=0&&r<gs?{row:r,col:c}:null}
+function setCel(r,c,cd){if(grid[r][c]===cd)return false;grid[r][c]=cd;return true}
+function pushU(){undo.push(grid.map(r=>[...r]));if(undo.length>50)undo.shift()}
+function gBetween(r1,c1,r2,c2){const cells=[];let x=c1,y=r1,dx=Math.abs(c2-c1),dy=Math.abs(r2-r1),sx=c1<c2?1:-1,sy=r1<r2?1:-1,err=dx-dy;while(true){if(x>=0&&x<gs&&y>=0&&y<gs)cells.push({row:y,col:x});if(x===c2&&y===r2)break;const e2=2*err;if(e2>-dy){err-=dy;x+=sx}if(e2<dx){err+=dx;y+=sy}}return cells}
+cvs.addEventListener("mousedown",e=>{if(e.button===2||(e.button===0&&era)){ers=true;draw=false}else if(e.button===0){draw=true;ers=false}else return;const c=getCel(e);if(c){pushU();setCel(c.row,c.col,ers?null:sel);lc=c;rnd();updSmy()}});
+cvs.addEventListener("mousemove",e=>{const c=getCel(e);document.getElementById("coord").textContent=c?cl(c.col)+(c.row+1):"—";document.getElementById("ccode").textContent=c?(grid[c.row][c.col]||"空"):"—";if(!draw&&!ers)return;if(!c)return;if(lc){gBetween(lc.row,lc.col,c.row,c.col).forEach(p=>setCel(p.row,p.col,ers?null:sel))}else setCel(c.row,c.col,ers?null:sel);lc=c;rnd();updSmy()});
+cvs.addEventListener("mouseup",()=>{draw=ers=false;lc=null});cvs.addEventListener("mouseleave",()=>{draw=ers=false;lc=null;document.getElementById("coord").textContent="—";document.getElementById("ccode").textContent="—"});cvs.addEventListener("contextmenu",e=>e.preventDefault());
+cvs.addEventListener("touchstart",e=>{e.preventDefault();const c=getCel(e.touches[0]);if(c){pushU();setCel(c.row,c.col,era?null:sel);lc=c;rnd();updSmy()}});
+cvs.addEventListener("touchmove",e=>{e.preventDefault();const c=getCel(e.touches[0]);if(c&&lc){gBetween(lc.row,lc.col,c.row,c.col).forEach(p=>setCel(p.row,p.col,era?null:sel));lc=c;rnd();updSmy()}});
+cvs.addEventListener("touchend",()=>{lc=null});
+
+// 色板
+function bldPal(){const nms={A:"A组 黄/橙",B:"B组 绿",C:"C组 蓝/青",D:"D组 紫",E:"E组 粉",F:"F组 红",G:"G组 棕",H:"H组 黑白灰",M:"M组 过渡"};const p=document.getElementById("pal");p.innerHTML="<h3>MARD色板</h3><input type='text' id='srch' placeholder='搜索色号...'><div class='cur'>当前:<span id='curDot' style='background:#000'></span><b id='curCd'>H7</b></div>";Object.entries(nms).forEach(([s,lb])=>{if(!smap[s])return;const d=document.createElement("div");d.className="sg";d.innerHTML="<div class='sl'>"+lb+"</div>";const rw=document.createElement("div");rw.className="cr";smap[s].forEach(cd=>{const dt=document.createElement("div");dt.className="cs";dt.style.background=cmap.get(cd);dt.title=cd;dt.innerHTML="<span class='cd'>"+cd.slice(1)+"</span>";if(cd===sel)dt.classList.add("sel");dt.addEventListener("click",()=>slct(cd,dt));rw.appendChild(dt)});d.appendChild(rw);p.appendChild(d)});document.getElementById("srch").addEventListener("input",function(){const q=this.value.toLowerCase();document.querySelectorAll(".cs").forEach(d=>{d.style.display=(!q||d.title.toLowerCase().includes(q))?"":"none"})})}
+function slct(cd,el){sel=cd;document.querySelectorAll(".cs").forEach(d=>d.classList.remove("sel"));if(el)el.classList.add("sel");document.getElementById("curDot").style.background=cmap.get(cd);document.getElementById("curCd").textContent=cd;if(era){era=false;document.getElementById("eraBtn").classList.remove("on")}}
+
+// 工具
+document.getElementById("eraBtn").addEventListener("click",()=>{era=!era;document.getElementById("eraBtn").classList.toggle("on",era)});
+document.getElementById("undoBtn").addEventListener("click",()=>{if(undo.length){grid=undo.pop();rnd();updSmy();st("已撤销")}else st("无可撤销")});
+document.getElementById("clearBtn").addEventListener("click",()=>{if(!grid.some(r=>r.some(c=>c)))return;pushU();grid=Array.from({length:gs},()=>Array(gs).fill(null));savedImg=savedMask=null;rnd();updSmy();st("已清空")});
+document.getElementById("board").addEventListener("change",function(){const sz=parseInt(this.value);if(savedImg){initGrid(sz)}else{gs=sz;cs=calcCs();cvs.width=cvs.height=cs*gs;grid=Array.from({length:gs},()=>Array(gs).fill(null));undo=[];rnd();updSmy()}});
+document.getElementById("zoomS").addEventListener("input",function(){zoom=parseInt(this.value);document.getElementById("zoomL").textContent=zoom?zoom+"px":"自动";resizeCanvas()});
+document.getElementById("gridCk").addEventListener("change",function(){sg=this.checked;rnd()});
+document.getElementById("codeCk").addEventListener("change",function(){sc=this.checked;rnd()});
+document.addEventListener("keydown",e=>{if(e.ctrlKey&&e.key==="z"){e.preventDefault();document.getElementById("undoBtn").click()}if(e.key==="e"&&!e.ctrlKey&&document.activeElement===document.body){era=!era;document.getElementById("eraBtn").classList.toggle("on",era)}});
+
+// ============ 智能描边 ============
+function findEdgeColor(){
+  if(!savedImg||!savedMask)return "H7";
+  const oGs=Math.round(Math.sqrt(savedMask.length)),d=savedImg.data;
+  const votes=new Map();
+  for(let r=0;r<oGs;r++)for(let c=0;c<oGs;c++){const idx=r*oGs+c;if(!savedMask[idx])continue;let isEdge=false;for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=oGs||nc<0||nc>=oGs||!savedMask[nr*oGs+nc]){isEdge=true;break}}if(!isEdge)continue;const cd=findN(d[idx*4],d[idx*4+1],d[idx*4+2]);votes.set(cd,(votes.get(cd)||0)+1)}
+  if(!votes.size)return "H7";return [...votes].sort((a,b)=>b[1]-a[1])[0][0];
+}
+function unifyEdge(){
+  const edge=[];let cnt=0;
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){if(!grid[r][c])continue;let isE=false;for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=gs||nc<0||nc>=gs||!grid[nr][nc]){isE=true;break}}if(isE){edge.push([r,c]);cnt++}}
+  if(!cnt)return 0;pushU();for(const[r,c]of edge)grid[r][c]=sel;rnd();updSmy();return cnt;
+}
+document.getElementById("edgeBtn").addEventListener("click",()=>{const n=unifyEdge();n?st("已描边 "+n+" 格 -> "+sel):st("没有轮廓格")});
+
+// ============ 精细抠图: 前后景采点比对 ============
+function smartSegment(imgData,gz){
+  const d=imgData.data,N=gz*gz,bgSamples=[],fgSamples=[];
+  const step=Math.max(1,Math.floor(gz/10));
+  for(let i=0;i<gz;i+=step){bgSamples.push([0,i]);bgSamples.push([gz-1,i]);bgSamples.push([i,0]);bgSamples.push([i,gz-1])}
+  const cx=Math.floor(gz/2),cy=Math.floor(gz/2),rr=Math.floor(gz*0.15);
+  for(let row=cy-rr;row<cy+rr;row+=step)for(let col=cx-rr;col<cx+rr;col+=step)if(row>=0&&row<gz&&col>=0&&col<gz)fgSamples.push([row,col]);
+  const mask=new Uint8Array(N),M=195075;
+  for(let r=0;r<gz;r++)for(let c=0;c<gz;c++){const idx=r*gz+c,pi=idx*4,pr=d[pi],pg=d[pi+1],pb=d[pi+2];let minBg=M;for(const[sr,sc]of bgSamples){const si=(sr*gz+sc)*4;const dr=pr-d[si],dg=pg-d[si+1],db=pb-d[si+2];const dist=dr*dr+dg*dg+db*db;if(dist<minBg)minBg=dist}let minFg=M;for(const[sr,sc]of fgSamples){const si=(sr*gz+sc)*4;const dr=pr-d[si],dg=pg-d[si+1],db=pb-d[si+2];const dist=dr*dr+dg*dg+db*db;if(dist<minFg)minFg=dist}mask[idx]=(minFg<=minBg*1.3)?1:0}
+  return morphClean(mask,gz);
+}
+function morphClean(mask,gz){
+  const d1=new Uint8Array(gz*gz);for(let r=0;r<gz;r++)for(let c=0;c<gz;c++){let has=0;for(const[dr,dc]of[[0,0],[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<gz&&nc>=0&&nc<gz&&mask[nr*gz+nc])has=1}if(has)d1[r*gz+c]=1}
+  const d2=new Uint8Array(gz*gz);for(let r=0;r<gz;r++)for(let c=0;c<gz;c++){let all=1;for(const[dr,dc]of[[0,0],[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=gz||nc<0||nc>=gz||!d1[nr*gz+nc]){all=0;break}}if(all)d2[r*gz+c]=1}
+  const labels=new Int32Array(gz*gz).fill(-1);let nl=0;function bfs(sr,sc,lb){const q=[[sr,sc]];labels[sr*gz+sc]=lb;let cnt=0,hd=0;while(hd<q.length){const[r,c]=q[hd++];cnt++;for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=gz||nc<0||nc>=gz||!d2[nr*gz+nc]||labels[nr*gz+nc]!==-1)continue;labels[nr*gz+nc]=lb;q.push([nr,nc])}}return cnt}
+  const sizes=[];for(let r=0;r<gz;r++)for(let c=0;c<gz;c++){if(!d2[r*gz+c]||labels[r*gz+c]!==-1)continue;sizes[nl]=bfs(r,c,nl);nl++}
+  const res=new Uint8Array(gz*gz);for(let r=0;r<gz;r++)for(let c=0;c<gz;c++){const l=labels[r*gz+c];if(l!==-1&&sizes[l]>=5)res[r*gz+c]=1}return res;
+}
+
+// ============ 上传 + 抠图弹窗 ============
+let rawPx=null,mask=null,keepMode=true,step=1;
+const upModal=document.getElementById("upModal"),preCvs=document.getElementById("preCvs"),maskCvs=document.getElementById("maskCvs"),mctx=maskCvs.getContext("2d");
+
+document.getElementById("upBtn").addEventListener("click",()=>{
+  document.getElementById("modTit").textContent="上传图片";document.getElementById("s1").style.display="";document.getElementById("s2").style.display="none";
+  document.getElementById("nextBtn").style.display="";document.getElementById("confirmBtn").style.display="none";
+  document.getElementById("imgFile").value="";preCvs.style.display="none";rawPx=null;mask=null;step=1;
+  document.getElementById("nextBtn").disabled=true;upModal.classList.add("on");
+});
+function closeModal(){upModal.classList.remove("on");rawPx=null;mask=null}
+upModal.addEventListener("click",e=>{if(e.target===e.currentTarget)closeModal()});
+
+document.getElementById("imgFile").addEventListener("change",function(){
+  const f=this.files[0];if(!f)return;const rd=new FileReader();rd.onload=ev=>{
+    const img=new Image();img.onload=()=>{preCvs.width=gs;preCvs.height=gs;const pc=preCvs.getContext("2d");pc.drawImage(img,0,0,gs,gs);rawPx=pc.getImageData(0,0,gs,gs);preCvs.style.display="block";preCvs.style.width=Math.min(gs*4,200)+"px";preCvs.style.height=Math.min(gs*4,200)+"px";document.getElementById("nextBtn").disabled=false};img.src=ev.target.result;
+  };rd.readAsDataURL(f);
+});
+
+// 下一步: 抠图
+document.getElementById("nextBtn").addEventListener("click",()=>{
+  if(!rawPx)return;step=2;
+  document.getElementById("modTit").textContent="抠图中...";document.getElementById("s1").style.display="none";document.getElementById("s2").style.display="";
+  document.getElementById("nextBtn").style.display="none";document.getElementById("confirmBtn").style.display="";
+  document.getElementById("prog").style.display="";document.getElementById("progBar").style.width="50%";
+  maskCvs.width=gs;maskCvs.height=gs;maskCvs.style.width=Math.min(gs*5,320)+"px";maskCvs.style.height=Math.min(gs*5,320)+"px";
+  mask=smartSegment(rawPx,gs);
+  document.getElementById("progBar").style.width="100%";
+  document.getElementById("modTit").textContent="抠图完成 - 可手工微调";
+  setTimeout(()=>document.getElementById("prog").style.display="none",400);
+  document.getElementById("confirmBtn").disabled=false;drawMask();
+});
+
+// 遮罩绘制
+function drawMask(){
+  if(!rawPx||!mask)return;const img=new ImageData(gs,gs),d=img.data,rd=rawPx.data;
+  for(let i=0;i<gs*gs;i++){const pi=i*4;if(mask[i]){d[pi]=rd[pi];d[pi+1]=rd[pi+1];d[pi+2]=rd[pi+2];d[pi+3]=255}else{d[pi]=220;d[pi+1]=220;d[pi+2]=220;d[pi+3]=180}}
+  mctx.putImageData(img,0,0);mctx.strokeStyle="rgba(0,0,0,.25)";mctx.lineWidth=.5;
+  for(let i=0;i<=gs;i+=5){mctx.beginPath();mctx.moveTo(i,0);mctx.lineTo(i,gs);mctx.stroke();mctx.beginPath();mctx.moveTo(0,i);mctx.lineTo(gs,i);mctx.stroke()}
+}
+// 手工泛洪
+function floodMask(sr,sc,val){
+  const tol=parseInt(document.getElementById("tolerance").value),pi=(sr*gs+sc)*4,r0=rawPx.data[pi],g0=rawPx.data[pi+1],b0=rawPx.data[pi+2];
+  const vis=new Uint8Array(gs*gs),stack=[[sr,sc]];vis[sr*gs+sc]=1;const t2=tol*tol*3;
+  while(stack.length){const[r,c]=stack.pop();mask[r*gs+c]=val;for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]]){const nr=r+dr,nc=c+dc;if(nr<0||nr>=gs||nc<0||nc>=gs)continue;const idx=nr*gs+nc;if(vis[idx])continue;vis[idx]=1;const pi2=idx*4,drv=rawPx.data[pi2]-r0,dgv=rawPx.data[pi2+1]-g0,dbv=rawPx.data[pi2+2]-b0;if(drv*drv+dgv*dgv+dbv*dbv<=t2)stack.push([nr,nc])}}drawMask();
+}
+maskCvs.addEventListener("click",e=>{
+  if(step!==2||!mask)return;const rc=maskCvs.getBoundingClientRect(),sx=gs/rc.width,sy=gs/rc.height;
+  const c=Math.floor((e.clientX-rc.left)*sx),r=Math.floor((e.clientY-rc.top)*sy);
+  if(c<0||c>=gs||r<0||r>=gs)return;const val=keepMode?1:0;
+  if(e.shiftKey){mask[r*gs+c]=val;drawMask()}else{floodMask(r,c,val)}
+});
+document.getElementById("keepBtn").addEventListener("click",()=>{keepMode=true;document.getElementById("keepBtn").classList.add("pri");document.getElementById("removeBtn").classList.remove("on")});
+document.getElementById("removeBtn").addEventListener("click",()=>{keepMode=false;document.getElementById("removeBtn").classList.add("on");document.getElementById("keepBtn").classList.remove("pri")});
+document.getElementById("resetMaskBtn").addEventListener("click",()=>{mask=new Uint8Array(gs*gs).fill(1);drawMask()});
+document.getElementById("reAutoBtn").addEventListener("click",()=>{if(!rawPx)return;mask=smartSegment(rawPx,gs);drawMask();st("已重新识别")});
+
+// 确认转换
+document.getElementById("confirmBtn").addEventListener("click",()=>{
+  if(!rawPx||!mask)return;pushU();const d=rawPx.data;
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){const idx=r*gs+c;if(!mask[idx]){setCel(r,c,null);continue}const i=idx*4;if(d[i+3]>=64)setCel(r,c,findN(d[i],d[i+1],d[i+2]))}
+  savedImg=new ImageData(new Uint8ClampedArray(rawPx.data),rawPx.width,rawPx.height);savedMask=new Uint8Array(mask);
+  rnd();updSmy();const ec=findEdgeColor();const pv=sel;sel=ec;slct(ec,document.querySelector(".cs[title='"+ec+"']"));const en=unifyEdge();sel=pv;slct(pv,document.querySelector(".cs[title='"+pv+"']"));
+  closeModal();st("完成! 描边:"+ec+" ("+en+"格)");
+});
+
+function findN(r,g,b){let md=Infinity,nr="H7";for(const[c,h]of MARD){const hr=parseInt(h.slice(1,3),16),hg=parseInt(h.slice(3,5),16),hb=parseInt(h.slice(5,7),16);const dr=(r-hr)*.299,dg=(g-hg)*.587,db=(b-hb)*.114,d=dr*dr+dg*dg+db*db;if(d<md){md=d;nr=c}}return nr}
+
+// ============ 导出 ============
+document.getElementById("expBtn").addEventListener("click",()=>{
+  const cs2=32,ml=55,mt=55,th=50,gw=cs2*gs,gh=cs2*gs;
+  const cnt=new Map();grid.forEach(r=>r.forEach(c=>{if(c)cnt.set(c,(cnt.get(c)||0)+1)}));
+  const sd=[...cnt].sort((a,b)=>b[1]-a[1]),lc2=4,lrh=24,lrows=Math.ceil(sd.length/lc2),lh=sd.length?50+lrows*lrh+30:30;
+  const ew=ml+gw+20,eh=mt+th+gh+lh+20,ec=document.createElement("canvas");ec.width=ew;ec.height=eh;const ex=ec.getContext("2d");
+  ex.fillStyle="#FFF";ex.fillRect(0,0,ew,eh);
+  ex.fillStyle="#1A1A1A";ex.font="bold 20px -apple-system,sans-serif";ex.textAlign="left";ex.fillText("MARD拼豆图纸 - "+gs+"x"+gs+" · 5格/组 · 10格/大格",ml,30);
+  ex.fillStyle="#8C7B6D";ex.font="13px sans-serif";ex.fillText("板型:MARD方形板 | 色系:MARD 221色 | 坐标:A/B/C列·1/2/3行",ml,50);
+  const gx=ml,gy=mt+th;ex.fillStyle="#F5F0E8";ex.fillRect(gx,gy,gw,gh);
+  for(let r=0;r<gs;r++)for(let c=0;c<gs;c++){const cd=grid[r][c];if(!cd)continue;const hx=cmap.get(cd)||"#CCC",x=gx+c*cs2,y=gy+r*cs2;ex.fillStyle=hx;ex.fillRect(x,y,cs2,cs2);ex.fillStyle=ct(hx);ex.font="bold 13px sans-serif";ex.textAlign="center";ex.textBaseline="middle";ex.fillText(cd,x+cs2/2,y+cs2/2)}
+  ex.strokeStyle="rgba(180,175,165,.45)";ex.lineWidth=.5;ex.beginPath();for(let i=0;i<=gs;i++){const p=gx+i*cs2;ex.moveTo(p,gy);ex.lineTo(p,gy+gh);const q=gy+i*cs2;ex.moveTo(gx,q);ex.lineTo(gx+gw,q)}ex.stroke();
+  ex.strokeStyle="rgba(140,130,120,.65)";ex.lineWidth=1.5;ex.beginPath();for(let i=0;i<=gs;i+=5){const p=gx+i*cs2;ex.moveTo(p,gy);ex.lineTo(p,gy+gh);const q=gy+i*cs2;ex.moveTo(gx,q);ex.lineTo(gx+gw,q)}ex.stroke();
+  ex.strokeStyle="rgba(100,90,80,.78)";ex.lineWidth=2.5;ex.beginPath();for(let i=0;i<=gs;i+=10){const p=gx+i*cs2;ex.moveTo(p,gy);ex.lineTo(p,gy+gh);const q=gy+i*cs2;ex.moveTo(gx,q);ex.lineTo(gx+gw,q)}ex.stroke();
+  ex.fillStyle="#6B5D50";ex.font="bold 9px sans-serif";ex.textAlign="center";ex.textBaseline="bottom";for(let c=0;c<gs;c+=5)ex.fillText(cl(c),gx+c*cs2+cs2/2,gy-5);
+  ex.textAlign="right";ex.textBaseline="middle";for(let r=0;r<gs;r+=5)ex.fillText(String(r+1),gx-8,gy+r*cs2+cs2/2);
+  const ly=gy+gh+30;ex.fillStyle="#1A1A1A";ex.font="bold 15px sans-serif";ex.textAlign="left";ex.textBaseline="top";ex.fillText("物料清单 - MARD色号与所需数量",ml,ly);
+  if(sd.length){const tot=sd.reduce((s,[,n])=>s+n,0);ex.fillStyle="#8C7B6D";ex.font="11px sans-serif";ex.fillText("共 "+sd.length+" 种颜色 · "+tot+" 颗拼豆",ml,ly+22);const lsy=ly+42,lw=(ew-ml-20)/lc2;ex.font="11px sans-serif";sd.forEach(([cd,n],i)=>{const hx=cmap.get(cd)||"#CCC",ci=i%lc2,ri=Math.floor(i/lc2);ex.fillStyle=hx;ex.fillRect(ml+ci*lw,lsy+ri*lrh,16,16);ex.strokeStyle="#BBB";ex.lineWidth=.5;ex.strokeRect(ml+ci*lw,lsy+ri*lrh,16,16);ex.fillStyle="#1A1A1A";ex.textAlign="left";ex.textBaseline="middle";ex.fillText(cd+" x"+n,ml+ci*lw+22,lsy+ri*lrh+8)})}
+  const a=document.createElement("a");a.download="MARD拼豆图纸_"+gs+"x"+gs+".png";a.href=ec.toDataURL();a.click();st("图纸已导出!")
+});
+
+function st(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1800)}
+window.addEventListener("resize",()=>{resizeCanvas()});
+bldPal();initGrid();slct("H7",document.querySelector(".cs[title='H7']"));
+</script>
+</body>
+</html>
